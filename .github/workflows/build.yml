@@ -12,8 +12,23 @@ jobs:
       - name: Test
         run: |
           set -o pipefail
+          mkdir -p build
           UDID=$(bash scripts/pick-simulator.sh)
-          xcodebuild test -project LivePhotoSpike.xcodeproj -scheme LivePhotoSpike -destination "id=$UDID" CODE_SIGNING_ALLOWED=NO
+          xcodebuild test -project LivePhotoSpike.xcodeproj -scheme LivePhotoSpike -destination "id=$UDID" -resultBundlePath build/tests.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/test.log
+      # Job logs need a GitHub sign-in; annotations can be read through the public API.
+      - name: Test summary
+        if: always()
+        run: |
+          grep -hE "error:" build/test.log 2>/dev/null | sort -u | head -20 | while read -r l; do echo "::error title=Build::${l}"; done
+          xcrun xcresulttool get test-results summary --path build/tests.xcresult --compact > summary.json 2>/dev/null || exit 0
+          python3 - <<'PY'
+          import json
+          d = json.load(open("summary.json"))
+          print(f"::notice title=Tests::{d.get('result')} total={d.get('totalTestCount')} passed={d.get('passedTests')} failed={d.get('failedTests')} skipped={d.get('skippedTests')}")
+          for f in d.get("testFailures", [])[:20]:
+              text = (f.get("failureText") or "").replace("\n", " ")[:300]
+              print(f"::error title={f.get('testName')}::{text}")
+          PY
       - name: Build unsigned ipa
         run: |
           set -o pipefail
