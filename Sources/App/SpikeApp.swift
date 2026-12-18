@@ -11,7 +11,7 @@ struct SpikeApp: App {
     var body: some Scene {
         WindowGroup {
             TabView {
-                Text("FTP test").tabItem { Label("FTP", systemImage: "wifi") }
+                FtpView().tabItem { Label("FTP", systemImage: "wifi") }
                 Text("Keep-alive test").tabItem { Label("Keep-alive", systemImage: "lock") }
                 Text("Upload test").tabItem { Label("Upload", systemImage: "icloud.and.arrow.up") }
                 Text("USB test").tabItem { Label("USB", systemImage: "cable.connector") }
