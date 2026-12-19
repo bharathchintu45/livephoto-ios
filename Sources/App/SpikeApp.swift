@@ -1,8 +1,23 @@
 import SwiftUI
 import UIKit
 
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        _ = BackgroundUploader.shared   // reconnect to uploads iOS finished while we were not running
+        return true
+    }
+
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        BackgroundUploader.shared.backgroundCompletion = completionHandler
+    }
+}
+
 @main
 struct SpikeApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     init() {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         SpikeLog.shared.add("app", "app started \(version) \(Self.deviceModel()) iOS \(UIDevice.current.systemVersion)")
@@ -23,7 +38,7 @@ struct SpikeApp: App {
             TabView {
                 FtpView().tabItem { Label("FTP", systemImage: "wifi") }
                 KeepAliveView().tabItem { Label("Keep-alive", systemImage: "lock") }
-                Text("Upload test").tabItem { Label("Upload", systemImage: "icloud.and.arrow.up") }
+                UploadView().tabItem { Label("Upload", systemImage: "icloud.and.arrow.up") }
                 Text("USB test").tabItem { Label("USB", systemImage: "cable.connector") }
                 LogView().tabItem { Label("Log", systemImage: "doc.text") }
             }
