@@ -39,7 +39,7 @@ struct SpikeApp: App {
                 FtpView().tabItem { Label("FTP", systemImage: "wifi") }
                 KeepAliveView().tabItem { Label("Keep-alive", systemImage: "lock") }
                 UploadView().tabItem { Label("Upload", systemImage: "icloud.and.arrow.up") }
-                Text("USB test").tabItem { Label("USB", systemImage: "cable.connector") }
+                UsbView().tabItem { Label("USB", systemImage: "cable.connector") }
                 LogView().tabItem { Label("Log", systemImage: "doc.text") }
             }
         }
