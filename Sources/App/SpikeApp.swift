@@ -6,13 +6,23 @@ struct SpikeApp: App {
     init() {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         SpikeLog.shared.add("app", "app started \(version) \(Self.deviceModel()) iOS \(UIDevice.current.systemVersion)")
+        for (name, text) in [
+            (UIApplication.didEnterBackgroundNotification, "entered background"),
+            (UIApplication.willEnterForegroundNotification, "entering foreground"),
+            (UIApplication.protectedDataWillBecomeUnavailableNotification, "screen locked"),
+            (UIApplication.protectedDataDidBecomeAvailableNotification, "screen unlocked"),
+        ] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                SpikeLog.shared.add("app", text)
+            }
+        }
     }
 
     var body: some Scene {
         WindowGroup {
             TabView {
                 FtpView().tabItem { Label("FTP", systemImage: "wifi") }
-                Text("Keep-alive test").tabItem { Label("Keep-alive", systemImage: "lock") }
+                KeepAliveView().tabItem { Label("Keep-alive", systemImage: "lock") }
                 Text("Upload test").tabItem { Label("Upload", systemImage: "icloud.and.arrow.up") }
                 Text("USB test").tabItem { Label("USB", systemImage: "cable.connector") }
                 LogView().tabItem { Label("Log", systemImage: "doc.text") }
