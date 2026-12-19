@@ -12,17 +12,26 @@ LP Test is a throwaway app. It only answers one question: what can an iPad or iP
 
 ## Install
 
-1. Make the spare Apple ID at appleid.apple.com.
-2. On the laptop, install **iTunes from apple.com** (not the Microsoft Store version) and **Sideloadly** from sideloadly.io. If Sideloadly asks for iCloud, install Apple's download of it too. If Sideloadly does not work at all, use AltStore.
-3. Get the app file: open the repository on GitHub → **Actions** → the newest run with a green tick → **Artifacts** → `LivePhotoSpike-ipa`. You must be signed in to GitHub. Unzip it to get `LivePhotoSpike.ipa`. It stays there for 14 days.
-4. Connect the iPad by cable, open Sideloadly, choose the `.ipa` file, sign in with the spare Apple ID and press Start.
-5. On the iPad: Settings → General → VPN & Device Management → tap the Apple ID → **Trust**.
-6. On the iPad: Settings → Privacy & Security → **Developer Mode** → on. The iPad restarts.
-7. Open **LP Test**.
+**On the laptop (once):**
+
+1. Make the spare Apple ID at account.apple.com. It needs a phone number for its codes; yours is fine.
+2. If iTunes or iCloud came from the Microsoft Store, uninstall them. Then install both from the links on sideloadly.io ("Web iTunes" 64-bit and "Web iCloud"). Sideloadly needs both.
+3. Install **Sideloadly** from sideloadly.io. If Windows warns about the installer, choose "Run anyway".
+4. Get the app file: open the repository on GitHub, signed in → **Actions** → the newest run with a green tick → **Artifacts** → `LivePhotoSpike-ipa`. Unzip it to get `LivePhotoSpike.ipa`. Each file stays there for 14 days.
+
+**On the iPad (once):** set a passcode, and check Settings → General → Date & Time → **Set Automatically** is on. A wrong clock breaks the install.
+
+**Install:**
+
+5. Connect the iPad to the laptop by cable and unlock it. Tap **Trust** on the iPad and enter the passcode.
+6. Open Sideloadly. Check the iPad's name shows at the top. Drop `LivePhotoSpike.ipa` on it, type the spare Apple ID, press **Start**, then type the spare Apple ID's password and the code Apple sends. Wait for "Done".
+7. On the iPad: Settings → Privacy & Security → **Developer Mode** → on → **Restart**. This switch only appears after step 6. After the restart, unlock and tap **Turn On**.
+8. On the iPad: Settings → General → VPN & Device Management → tap the spare Apple ID's email → **Trust**. This needs internet.
+9. Open **LP Test**. It looks like an iPhone app in the middle of the screen; that is expected.
 
 While LP Test is open, the iPad does not lock by itself. You lock it with the top button when a test says so.
 
-The app stops opening after **7 days**. Install it again the same way.
+The app stops opening after **7 days**. Share the log first, then install it again the same way (steps 4–6). The log is kept.
 
 ## Test 1: the camera sends photos by FTP
 
@@ -62,7 +71,7 @@ First, on the website, create an event called **iPhone test** and keep it open f
 
 1. Check the **Keep-alive** switch is **off**.
 2. **Upload** tab → sign in with your studio email and password. The password is not saved.
-3. Choose **iPhone test** → **Prepare 10 test photos** (wait for "Prepared 10 of 10") → **Start background uploads**. This sends roughly 120 MB, so use Wi-Fi or a hotspot with enough data.
+3. Choose **iPhone test** → **Prepare 10 test photos** (wait for "Prepared 10 of 10") → **Start background uploads**. This sends about 200 MB, so use Wi-Fi or a hotspot with enough data, and make sure the studio has that much storage free.
 4. Lock the iPad at once. Wait 10 minutes, then unlock.
 5. If **Complete finished** is greyed out, sign in again. Then tap it.
 
