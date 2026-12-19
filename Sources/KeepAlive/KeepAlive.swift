@@ -81,9 +81,12 @@ final class KeepAlive: ObservableObject {
             center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
                 let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt ?? 0
                 if AVAudioSession.InterruptionType(rawValue: raw) == .began {
-                    SpikeLog.shared.add("keepalive", "audio interruption began")
+                    let reason = note.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt ?? 0
+                    SpikeLog.shared.add("keepalive", "audio interruption began, reason \(reason)")
                 } else {
-                    self?.resume("audio interruption ended")
+                    let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+                    let should = AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume)
+                    self?.resume("audio interruption ended, shouldResume=\(should)")
                 }
             },
             center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
@@ -115,9 +118,10 @@ final class KeepAlive: ObservableObject {
         longestGap = tracker.longestGap
         let device = UIDevice.current
         let charging = device.batteryState == .charging || device.batteryState == .full
-        SpikeLog.shared.add("keepalive",
-            "beat \(beats) gap=\(Int(gap))s appState=\(UIApplication.shared.applicationState.name) "
-            + "battery=\(Int(device.batteryLevel * 100))% charging=\(charging) "
-            + "thermal=\(ProcessInfo.processInfo.thermalState.rawValue) photos=\(FtpServer.shared.received.count)")
+        var line = "beat \(beats) gap=\(Int(gap))s appState=\(UIApplication.shared.applicationState.name)"
+        line += " battery=\(Int(device.batteryLevel * 100))% charging=\(charging)"
+        line += " thermal=\(ProcessInfo.processInfo.thermalState.rawValue) photos=\(FtpServer.shared.received.count)"
+        line += " playing=\(player?.isPlaying ?? false) ftp=\(FtpServer.shared.state)"
+        SpikeLog.shared.add("keepalive", line)
     }
 }

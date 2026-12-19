@@ -15,6 +15,20 @@ struct ReceivedPhoto: Identifiable {
     let fileURL: URL
 }
 
+extension NWParameters {
+    /// TCP keepalive, so a camera that vanishes (dropped Wi-Fi sends no FIN) is noticed.
+    static func ftp() -> NWParameters {
+        let tcp = NWProtocolTCP.Options()
+        tcp.enableKeepalive = true
+        tcp.keepaliveIdle = 60
+        tcp.keepaliveInterval = 10
+        tcp.keepaliveCount = 3
+        let params = NWParameters(tls: nil, tcp: tcp)
+        params.allowLocalEndpointReuse = true
+        return params
+    }
+}
+
 /// The camera-facing FTP server. Network work runs on `queue`; @Published changes on main.
 final class FtpServer: ObservableObject {
     static let shared = FtpServer(
@@ -27,6 +41,7 @@ final class FtpServer: ObservableObject {
     let receivingDir: URL
     let completeDir: URL
     private var listener: NWListener?
+    private var running: FtpConfig?
     private var connections: [ObjectIdentifier: FtpConnection] = [:]
     private var nextPassiveOffset = 0
 
@@ -41,30 +56,50 @@ final class FtpServer: ObservableObject {
     /// Call from the main thread (the UI or a test), never from `queue`.
     func start(_ config: FtpConfig) throws {
         stop()
-        let params = NWParameters.tcp
-        params.allowLocalEndpointReuse = true
-        let l = try NWListener(using: params, on: NWEndpoint.Port(rawValue: config.port)!)
-        l.stateUpdateHandler = { [weak self] st in
+        try queue.sync {
+            running = config
+            nextPassiveOffset = 0
+            try listen(config)
+        }
+        SpikeLog.shared.add("ftp", "server starting on port \(config.port)")
+    }
+
+    /// Runs on `queue`.
+    private func listen(_ config: FtpConfig) throws {
+        let l = try NWListener(using: .ftp(), on: NWEndpoint.Port(rawValue: config.port)!)
+        l.stateUpdateHandler = { [weak self, weak l] st in
+            guard let self, let l, self.listener === l else { return }
             switch st {
-            case .ready: self?.publish { $0.state = .listening(port: config.port) }
+            case .ready:
+                SpikeLog.shared.add("ftp", "listening on port \(config.port)")
+                self.publish { $0.state = .listening(port: config.port) }
             case .failed(let e), .waiting(let e):
-                SpikeLog.shared.add("ftp", "listener on \(config.port) failed: \(e)")
-                self?.publish { $0.state = .failed("\(e)") }
+                // iOS can reclaim the socket while suspended: say so and listen again.
+                SpikeLog.shared.add("ftp", "listener on \(config.port) failed: \(e), retrying in 2 s")
+                self.publish { $0.state = .failed("\(e)") }
+                self.restart(l)
             default: break
             }
         }
         l.newConnectionHandler = { [weak self] c in self?.accept(c, config: config) }
-        queue.sync {
-            listener = l
-            nextPassiveOffset = 0
-            l.start(queue: queue)
+        listener = l
+        l.start(queue: queue)
+    }
+
+    /// Runs on `queue`.
+    private func restart(_ dead: NWListener) {
+        dead.stateUpdateHandler = nil
+        dead.cancel()
+        queue.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self, self.listener === dead, let config = self.running else { return }
+            do { try self.listen(config) } catch { SpikeLog.shared.add("ftp", "could not listen again: \(error)") }
         }
-        SpikeLog.shared.add("ftp", "server starting on port \(config.port)")
     }
 
     /// Call from the main thread (the UI or a test), never from `queue`.
     func stop() {
         queue.sync {
+            running = nil
             listener?.cancel()
             listener = nil
             let open = Array(connections.values)

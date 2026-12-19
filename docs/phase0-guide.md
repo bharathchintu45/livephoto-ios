@@ -4,7 +4,7 @@ LP Test is a throwaway app. It only answers one question: what can an iPad or iP
 
 ## What you need
 
-- An iPad with **iPadOS 17 or later** (Settings → General → About).
+- An iPad with **iPadOS 17 or later** (Settings → General → About) and a **passcode** set. The log needs the passcode to record when the screen locks.
 - Your Windows laptop and a cable that connects the iPad to it.
 - A **spare Apple ID** made just for this. Do not use your main one.
 - An Android phone for a hotspot.
@@ -20,25 +20,27 @@ LP Test is a throwaway app. It only answers one question: what can an iPad or iP
 6. On the iPad: Settings → Privacy & Security → **Developer Mode** → on. The iPad restarts.
 7. Open **LP Test**.
 
+While LP Test is open, the iPad does not lock by itself. You lock it with the top button when a test says so.
+
 The app stops opening after **7 days**. Install it again the same way.
 
 ## Test 1: the camera sends photos by FTP
 
 **Set up:** turn on the Android phone's hotspot. Connect both the iPad and the camera to it.
 
-1. In LP Test, open the **FTP** tab → **Start receiving**. If the iPad asks to find devices on your local network, tap Allow.
+1. In LP Test, open the **FTP** tab → **Start receiving**. If the iPad asks to find devices on your local network, tap Allow, and tell me that it asked (or that it did not).
 2. On the camera, set up FTP with:
    - the address shown on the FTP tab (the "Wi-Fi" line)
    - port `2121`
    - user `livephoto`
    - the password shown on the FTP tab
-   - plain FTP (not FTPS), passive mode **on**
+   - plain FTP (not FTPS), passive mode **on** (Canon cameras start with it off)
 3. Keep LP Test open on the screen. Take 10 JPEG photos and send them.
 
 **It passes when:** the tab shows 10 photos received.
 **If you have cameras from more than one brand, do this for each.**
 
-If you leave the app and come back, press **Stop** and then **Start receiving** again.
+If the tab shows "Failed" or photos stop arriving after you left the app, press **Stop** if you see it, then **Start receiving**.
 
 ## Test 2: two hours with the screen locked
 
@@ -50,7 +52,7 @@ If you leave the app and come back, press **Stop** and then **Start receiving** 
 6. Some time later, play music from another app on the iPad for 5 minutes. Then lock it again.
 7. After 2 hours, unlock and look at the FTP and Keep-alive tabs.
 
-**It passes when:** every photo arrived and "Longest gap" is under 60 seconds.
+**It passes when:** every photo arrived, including the ones taken after the call, and "Longest gap" is under 60 seconds. If the only long gap is during the call and photos arrive afterwards, that is still useful: tell me the number.
 
 Then switch Keep-alive **off**, lock the iPad and take a few photos over 15 minutes. We expect these to fail. Note what happens.
 
@@ -60,17 +62,17 @@ First, on the website, create an event called **iPhone test** and keep it open f
 
 1. Check the **Keep-alive** switch is **off**.
 2. **Upload** tab → sign in with your studio email and password. The password is not saved.
-3. Choose **iPhone test** → **Prepare 5 test photos** → **Start background uploads**.
+3. Choose **iPhone test** → **Prepare 10 test photos** (wait for "Prepared 10 of 10") → **Start background uploads**. This sends roughly 120 MB, so use Wi-Fi or a hotspot with enough data.
 4. Lock the iPad at once. Wait 10 minutes, then unlock.
-5. If the app asks you to sign in again, do that. Then tap **Complete finished**.
+5. If **Complete finished** is greyed out, sign in again. Then tap it.
 
-**It passes when:** every "finished" time is before you unlocked, each line says "app background" and "HTTP 200", and the 5 photos appear in the event's gallery.
+**It passes when:** every "sent" time is before you unlocked, each line says "HTTP 200", the 10 photos appear in the event's gallery, and the Log tab has a line "iOS woke the app". If all the uploads finished within a few seconds of locking, run it again.
 
 You can delete the test event afterwards.
 
 ## Test 4: the camera connected by USB
 
-1. Set the camera's USB mode to PTP or MTP. On Sony, choose MTP or PC Remote. On Canon, turn the camera's Wi-Fi off.
+1. In the camera, **protect** (lock) the newest photo on the card. Then set the camera's USB mode to PTP or MTP. On Sony, choose MTP or PC Remote. On Canon, turn the camera's Wi-Fi off.
 2. Connect the camera to the iPad. A USB-C iPad takes a USB-C cable. A Lightning iPad needs Apple's Lightning to USB camera adapter.
 3. **USB** tab → **Start**. Allow anything the iPad asks. Wait until "Files on card" shows a number (a full card can take a few minutes).
 4. With the cable still in, take 3 photos. Some cameras will not shoot while connected. If yours will not, note that.
@@ -84,5 +86,7 @@ You can delete the test event afterwards.
 - the camera model
 - the iPad model and iPadOS version
 - anything that looked wrong
+
+If "app started" appears in the middle of a test in the log, iOS closed the app. That also resets the count of photos received.
 
 The log has network addresses and file names in it. It does not have passwords.

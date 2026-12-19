@@ -153,6 +153,6 @@ final class UploadApiTests: XCTestCase {
     func testTestImageIsJpeg() {
         let data = TestImage.make(index: 1)
         XCTAssertEqual(Array(data.prefix(3)), [0xFF, 0xD8, 0xFF])
-        XCTAssertGreaterThan(data.count, 100_000)
+        XCTAssertGreaterThan(data.count, 8_000_000)   // big enough to still be uploading after the lock
     }
 }

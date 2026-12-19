@@ -49,23 +49,34 @@ final class BackgroundUploader: NSObject, ObservableObject, URLSessionTaskDelega
         save()
     }
 
+    /// The time the upload really ended; the completion below may be delivered much later.
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        guard let i = items.firstIndex(where: { $0.id == task.taskDescription }) else { return }
+        items[i].finishedAt = metrics.taskInterval.end
+        save()
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         let photoId = task.taskDescription ?? ""
         let status = (task.response as? HTTPURLResponse)?.statusCode
         let state = UIApplication.shared.applicationState.name
+        var sent = "?"
         if let i = items.firstIndex(where: { $0.id == photoId }) {
-            items[i].finishedAt = Date()
+            let ended = items[i].finishedAt ?? Date()
+            items[i].finishedAt = ended
+            sent = ISO8601DateFormatter().string(from: ended)
             items[i].httpStatus = status
             items[i].appStateAtFinish = state
             save()
         }
         // Only the error code: a URLError's description would carry the presigned URL.
         let failure = error.map { " error=\(($0 as NSError).code)" } ?? ""
-        SpikeLog.shared.add("upload", "\(photoId.prefix(8)) finished status=\(status ?? 0) appState=\(state)\(failure)")
+        SpikeLog.shared.add("upload", "\(photoId.prefix(8)) finished status=\(status ?? 0) sentAt=\(sent) appState=\(state)\(failure)")
     }
 
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         DispatchQueue.main.async {
+            SpikeLog.shared.add("upload", "all background uploads delivered")
             self.backgroundCompletion?()
             self.backgroundCompletion = nil
         }

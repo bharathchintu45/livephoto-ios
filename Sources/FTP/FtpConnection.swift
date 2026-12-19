@@ -37,6 +37,7 @@ final class FtpConnection {
         var size: Int64 = 0
         var head = Data()
         var tail = Data()
+        var idle: DispatchWorkItem?
 
         init(storedName: String, originalName: String, fileURL: URL, handle: FileHandle?) {
             self.storedName = storedName
@@ -136,15 +137,14 @@ final class FtpConnection {
         passive = nil
         data?.cancel()
         data = nil
+        pending = nil       // a STOR whose data connection never came must not name the next one
         let range = config.passivePorts
         guard attempt < range.count else {
             SpikeLog.shared.add("ftp", "\(clientIP) no free data port in \(range.lowerBound)-\(range.upperBound)")
             return perform([.reply(425, "No free data port")])
         }
         let port = server.takePassivePort(range)
-        let params = NWParameters.tcp
-        params.allowLocalEndpointReuse = true
-        guard let l = try? NWListener(using: params, on: NWEndpoint.Port(rawValue: port)!) else {
+        guard let l = try? NWListener(using: .ftp(), on: NWEndpoint.Port(rawValue: port)!) else {
             return openPassive(attempt: attempt + 1)
         }
         passive = l
@@ -200,7 +200,20 @@ final class FtpConnection {
         }
     }
 
+    /// Gives up on a transfer that sends nothing for too long.
+    private func watchForStall(_ r: Receiving) {
+        r.idle?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.rx === r else { return }
+            SpikeLog.shared.add("ftp", "\(self.clientIP) no data for \(Int(self.config.dataIdleSeconds)) s, giving up")
+            self.finishReceive(r, tooLarge: false)
+        }
+        r.idle = work
+        server.queue.asyncAfter(deadline: .now() + config.dataIdleSeconds, execute: work)
+    }
+
     private func receiveData(_ c: NWConnection, _ r: Receiving) {
+        watchForStall(r)
         c.receive(minimumIncompleteLength: 1, maximumLength: 256 * 1024) { [weak self] bytes, _, isComplete, error in
             guard let self, self.rx === r else { return }
             if let bytes, !bytes.isEmpty {
@@ -222,6 +235,8 @@ final class FtpConnection {
 
     private func finishReceive(_ r: Receiving, tooLarge: Bool) {
         rx = nil
+        r.idle?.cancel()
+        r.idle = nil
         try? r.handle?.close()
         let fm = FileManager.default
         let result: TransferResult

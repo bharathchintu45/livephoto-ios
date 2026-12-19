@@ -19,6 +19,7 @@ struct FtpConfig {
     var port: UInt16 = 2121
     var passivePorts: ClosedRange<UInt16> = 40000...40050
     var maxFileBytes: Int64 = 200 * 1024 * 1024
+    var dataIdleSeconds: TimeInterval = 60
 
     static func newPassword() -> String {
         String((0..<8).map { _ in "0123456789".randomElement()! })

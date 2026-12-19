@@ -138,6 +138,8 @@ extension UsbProbe: ICCameraDeviceDelegate {
             self.catalogReady = true
             self.catalogCount = (device.mediaFiles ?? []).count
             self.log("Q3 catalog ready: \(self.catalogCount) media files")
+            let protected = (device.mediaFiles ?? []).filter { $0.isLocked }.count
+            self.log("Q4 protected files on card: \(protected) of \(self.catalogCount)")
             for file in self.newestFiles(5) {
                 let date = file.creationDate.map { ISO8601DateFormatter().string(from: $0) } ?? "no date"
                 self.log("Q3 \(file.name ?? "?") \(file.fileSize) bytes \(date) \(file.uti ?? "?")")

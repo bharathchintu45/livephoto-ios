@@ -8,11 +8,13 @@ final class FtpServerLoopbackTests: XCTestCase {
 
     /// Each test has its own control port: a stopped NWListener frees its port asynchronously.
     @MainActor
-    private func startServer(port: UInt16, maxFileBytes: Int64 = 200 * 1024 * 1024) async throws -> FtpServer {
+    private func startServer(port: UInt16, maxFileBytes: Int64 = 200 * 1024 * 1024,
+                             dataIdleSeconds: TimeInterval = 60) async throws -> FtpServer {
         inbox = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let server = FtpServer(inbox: inbox)
         var config = FtpConfig(password: "12345678", port: port, passivePorts: 41000...41010)
         config.maxFileBytes = maxFileBytes
+        config.dataIdleSeconds = dataIdleSeconds
         try server.start(config)
         addTeardownBlock { server.stop() }
         try await eventually { server.state == .listening(port: port) }
@@ -148,6 +150,78 @@ final class FtpServerLoopbackTests: XCTestCase {
         XCTAssertTrue(server.received.isEmpty)
         XCTAssertTrue(files("receiving").isEmpty)
         XCTAssertTrue(files("complete").isEmpty)
+    }
+
+    @MainActor
+    func testStalledTransferTimesOut() async throws {
+        let server = try await startServer(port: 2629, dataIdleSeconds: 1)
+        let c = TestFtpClient()
+        defer { c.close() }
+        try await c.connect(port: 2629)
+        try await c.login()
+        let port = try await c.pasv()
+        try await c.openData(port: port)
+        try await c.send("STOR a.jpg")
+        _ = try await c.readReply()
+        let data = jpeg()
+        try await c.sendData(data.prefix(data.count / 2))     // then silence: no FIN, like dropped Wi-Fi
+        let reply = try await c.readReply()
+        XCTAssertEqual(reply.code, 551)
+        XCTAssertTrue(server.received.isEmpty)
+    }
+
+    @MainActor
+    func testAbandonedStorDoesNotNameTheNextPhoto() async throws {
+        let server = try await startServer(port: 2630)
+        let c = TestFtpClient()
+        defer { c.close() }
+        try await c.connect(port: 2630)
+        try await c.login()
+        _ = try await c.pasv()
+        try await c.send("STOR a.jpg")                        // its data connection never comes
+        _ = try await c.readReply()
+        let code = try await upload(c, name: "b.jpg", bytes: jpeg())
+        XCTAssertEqual(code, 226)
+        try await eventually { server.received.count == 1 }
+        XCTAssertEqual(server.received.first?.originalName, "b.jpg")
+    }
+
+    @MainActor
+    func testListenerRestartsAfterFailure() async throws {
+        let blocker = occupy(port: 2631)
+        inbox = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let server = FtpServer(inbox: inbox)
+        try server.start(FtpConfig(password: "12345678", port: 2631, passivePorts: 41000...41010))
+        addTeardownBlock { server.stop() }
+        try await eventually {
+            if case .failed = server.state { return true }
+            return false
+        }
+        close(blocker)
+        try await eventually(10) { server.state == .listening(port: 2631) }
+    }
+
+    /// Holds the port with a plain socket, so the server's listener cannot bind it.
+    private func occupy(port: UInt16) -> Int32 {
+        let fd = socket(AF_INET6, SOCK_STREAM, 0)
+        var off: Int32 = 0
+        setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &off, socklen_t(MemoryLayout<Int32>.size))
+        var addr = sockaddr_in6()
+        addr.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+        addr.sin6_family = sa_family_t(AF_INET6)
+        addr.sin6_port = port.bigEndian
+        addr.sin6_addr = in6addr_any
+        let bound = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in6>.size)) }
+        }
+        XCTAssertEqual(bound, 0)
+        XCTAssertEqual(listen(fd, 1), 0)
+        return fd
+    }
+
+    @MainActor
+    func testScreenStaysOnWhileTheAppIsOpen() {
+        XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
     }
 
     @MainActor

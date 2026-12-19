@@ -36,7 +36,7 @@ struct UploadView: View {
                     Picker("Event", selection: $eventId) {
                         ForEach(events) { event in Text("\(event.name) (\(event.status))").tag(event.id) }
                     }
-                    Button("Prepare 5 test photos") { run { try await prepare() } }
+                    Button("Prepare 10 test photos") { run { try await prepare() } }
                         .disabled(auth == nil || eventId.isEmpty || busy)
                     Button("Start background uploads (\(prepared.count))") { start() }
                         .disabled(prepared.isEmpty || busy)
@@ -49,7 +49,7 @@ struct UploadView: View {
                     ForEach(uploader.items.reversed()) { item in
                         VStack(alignment: .leading) {
                             Text(item.filename)
-                            Text("queued \(time(item.queuedAt)) · finished \(item.finishedAt.map { time($0) } ?? "–")")
+                            Text("queued \(time(item.queuedAt)) · sent \(item.finishedAt.map { time($0) } ?? "–")")
                             Text("HTTP \(item.httpStatus.map { String($0) } ?? "–") · app \(item.appStateAtFinish ?? "–") · complete \(item.completeStatus ?? "–")")
                         }
                         .font(.caption.monospaced())
@@ -96,8 +96,9 @@ struct UploadView: View {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let stamp = Int(Date().timeIntervalSince1970)
         var files: [PresignFile] = []
-        for i in 1...5 {
-            let data = TestImage.make(index: i)
+        for i in 1...10 {
+            message = "Making photo \(i) of 10"
+            let data = await Task.detached { TestImage.make(index: i) }.value
             let name = "phase0-\(stamp)-\(i).jpg"
             try data.write(to: folder.appendingPathComponent(name))
             let sha = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
